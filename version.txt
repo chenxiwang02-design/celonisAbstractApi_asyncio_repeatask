@@ -1,0 +1,16 @@
+delete image_type
+change pre description of material code
+change package_quantity into package_number in pk and bl
+monitor token number
+change the way to call prompt api(because of the wrong prompt from Muluan's api)
+2026-01-27 for network error in ocr step, just skip, not save the error into database
+2026-01-27 country of origin, do not give continents name
+2026-01-28 for error in ai step,just skip, not save error into database
+2026-02-02 change proxy to hkg,add proxy in http and post function
+2026-02-06 load_dotenv(override=True)
+2026-02-11 change level of net weight;allow null for incoterm
+2026-02-13 change prompt in supplier full name and short name;Change classification of packing list in Hemo;
+2026-03-03 inv file gross weight--->list;inv material quantity --->float;bl add payment term;long text not omit
+2026-03-05 change incoterm prompt;do not save AI error for ratelimit and nonetype
+2026 03-06 optimize country of origin
+2026 03-13 add POS in pl item;remove country from document level pk,inv
