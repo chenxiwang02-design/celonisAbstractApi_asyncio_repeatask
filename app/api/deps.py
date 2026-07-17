@@ -6,7 +6,7 @@ from typing import Annotated,Optional
 from uuid import UUID
 
 
-# from core.logging import logger
+from core.logging import logger
 # from core.schema import TemplateConfigRequest
 from db.session import SessionLocal
 from fastapi import Form, HTTPException, UploadFile
@@ -16,8 +16,9 @@ import aiohttp
 import asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session,declarative_base
-from sqlalchemy import select,create_engine, Column, Integer, String,DateTime
+from sqlalchemy import select,update,create_engine, Column, Integer, String,DateTime
 from core.config import settings
+
 
 
 
@@ -27,21 +28,50 @@ from core.config import settings
 #             yield session
 #         finally:
 #             await session.close()
+# /****** SSMS 的 SelectTopNRows 命令的脚本  ******/
+# SELECT TOP (1000) [task_id]
+#       ,[task_key]
+#       ,[business_region]
+#       ,[business_type]
+#       ,[business_key]
+#       ,[business_parent_key]
+#       ,[business_root_key]
+#       ,[business_no]
+#       ,[file_name]
+#       ,[file_url]
+#       ,[file_size]
+#       ,[object_name]
+#       ,[transfer_status]
+#       ,[ocr_status]
+#       ,[extraction_status]
+#       ,[ocr_result]
+#       ,[extraction_result]
+#       ,[resolve_flag]
+#       ,[resolve_msg]
+#       ,[version]
+#       ,[creator]
+#       ,[creator_name]
+#       ,[create_datetime]
+#       ,[modifier]
+#       ,[modifier_name]
+#       ,[modify_datetime]
+#   FROM [dbo].[extraction_task]
 Base = declarative_base()
 class File(Base):
-    __tablename__ = "local_file_info" # table name
+    __tablename__ = "extraction_task" # table name
 
-    id = Column(Integer,primary_key=True)
-    image_url_original = Column(String)
+    task_id = Column(Integer,primary_key=True)
+    file_url = Column(String)
     extract_method = Column(Integer)
     regroup = Column(Integer)
-    area = Column(String)
+    business_region = Column(String)
+    transfer_status = Column(Integer)
+    ocr_status = Column(Integer)
+    extraction_status = Column(Integer)
     ocr_result = Column(String)
-    ai_result = Column(String)
-    status = Column(Integer)
+    extraction_result = Column(String)
     page_result = Column(String)
-    image_type = Column(String)
-    ai_datetime = Column(DateTime)
+    extraction_datetime = Column(DateTime)
     ocr_datetime = Column(DateTime)
     business_type = Column(String)
 # async def http_call(url, verify=True):
@@ -60,7 +90,7 @@ class File(Base):
 #     return response.content
 
 
-async def http_call(url: str, verify: bool = True) -> bytes:
+async def http_call(url: str, verify: bool = True, inter: bool = False) -> bytes:
     """
     Makes a GET request to the specified URL asynchronously and returns the response content.
 
@@ -78,19 +108,32 @@ async def http_call(url: str, verify: bool = True) -> bytes:
         try:
             # ssl=verify: aiohttp 支持直接传布尔值控制是否验证证书
             # proxy=proxy_url: 设置代理
-            async with session.get(url, ssl=verify, proxy=proxy_url) as response:
+            if not inter:
+                async with session.get(url, ssl=verify, proxy=proxy_url) as response:
 
-                # 检查状态码，如果不是 200-299 会抛出 aiohttp.ClientResponseError
-                response.raise_for_status()
+                    # 检查状态码，如果不是 200-299 会抛出 aiohttp.ClientResponseError
+                    response.raise_for_status()
 
-                # response.content 在 requests 里是二进制 bytes
-                # 在 aiohttp 里对应的是 await response.read()
-                result = await response.read()
+                    # response.content 在 requests 里是二进制 bytes
+                    # 在 aiohttp 里对应的是 await response.read()
+                    result = await response.read()
 
-                # 如果你确实想要返回文本 (str)，请使用:
-                # return await response.text()
-            await asyncio.sleep(0.25)
-            return result
+                await asyncio.sleep(0.25)
+                return result
+            else: # AP文件在内网
+                async with session.get(url, ssl=verify) as response:
+
+                    # 检查状态码，如果不是 200-299 会抛出 aiohttp.ClientResponseError
+                    response.raise_for_status()
+
+                    # response.content 在 requests 里是二进制 bytes
+                    # 在 aiohttp 里对应的是 await response.read()
+                    result = await response.read()
+
+                    # 如果你确实想要返回文本 (str)，请使用:
+                    # return await response.text()
+                await asyncio.sleep(0.25)
+                return result
         except aiohttp.ClientResponseError as e:
             # 捕获 HTTP 错误 (4xx, 5xx)
             print(f"HTTP Error: {e.status} - {e.message}")
@@ -124,7 +167,7 @@ async def validate_and_read_pdf(file: UploadFile) -> bytes:
     except Exception as e:
         # logger.error(f"failed to read PDF file: {e}")
         raise HTTPException(status_code=400, detail="Failed to read PDF file") from e
-async def validate_url_and_read_pdf(url: str) -> bytes:
+async def validate_url_and_read_pdf(url: str,inter: bool) -> bytes:
     """Validate and read PDF file from url.
 
     Args:
@@ -142,7 +185,7 @@ async def validate_url_and_read_pdf(url: str) -> bytes:
         raise HTTPException(status_code=400, detail="URL can not be empty")
 
     try:
-        result = await http_call(url, verify=False)
+        result = await http_call(url, verify=False, inter=inter)
         # content_type = response.headers.get("Content-Type")
         # if not content_type or "application/pdf" not in content_type:
         #     raise HTTPException(status_code=400, detail="URL does not point to a PDF file")
@@ -165,24 +208,27 @@ async def get_session() -> AsyncGenerator[AsyncSession, None]:
 #         yield session
 #     finally:
 #         session.close()
+
 async def get_url_from_id(id_list:list[int],session:AsyncSession):
     """get url list from given id list in sql server"""
-    stmt = select(File.id,File.image_url_original, File.extract_method, File.regroup, File.area, File.status, File.business_type).where(File.id.in_(id_list))
+    stmt = select(File.task_id,File.file_url, File.extract_method, File.regroup, File.business_region, File.transfer_status,
+                  File.ocr_status, File.extraction_status, File.business_type).where(File.task_id.in_(id_list))
     result = (await session.execute(stmt)).all()
     try:
 
         file_data = [
-            {"id": id, "file_url": image_url_original, "extract_method": extract_method, "regroup": regroup, "area": area, "status": status, "business_type":business_type} for
-            id,image_url_original, extract_method, regroup, area, status, business_type in result]
+            {"id": task_id, "file_url": file_url, "extract_method": extract_method, "regroup": regroup, "area": business_region, 
+             "status": transfer_status, "ocr_status": ocr_status, "extraction_status": extraction_status, "business_type":business_type} for
+            task_id,file_url, extract_method, regroup, business_region, transfer_status, ocr_status, extraction_status, business_type in result]
         return file_data
     except Exception as e:
         await session.rollback()
         raise HTTPException(status_code=500, detail=f"get file data from sql failed for id:{id_list}: {e}") from e
 
 
-async def get_ocrres_from_id(id:int, session:AsyncSession):
+async def get_ocrres_from_id(item_id:int, session:AsyncSession):
     """get ocr result,page number chunk from given id in sql server"""
-    stmt = select(File.ocr_result,File.page_result).where(File.id == id)
+    stmt = select(File.ocr_result,File.page_result).where(File.task_id == item_id)
     result = (await session.execute(stmt)).all()
     try:
         # ocr_result, page_number = result
@@ -193,7 +239,47 @@ async def get_ocrres_from_id(id:int, session:AsyncSession):
         return file_data
     except Exception as e:
         await session.rollback()
-        raise HTTPException(status_code=500, detail=f"get ocr result from sql failed for id:{id}: {e}") from e
+        raise HTTPException(status_code=500, detail=f"get ocr result from sql failed for id:{item_id}: {e}") from e
+async def fetch_and_lock_ids(session: AsyncSession, batch_size: int = 10) -> list:
+    """get id list for treat in sql server, update status to 30 in the same transaction to lock the rows"""
+    try:
+        # 必须在事务中运行，锁才会在 UPDATE 提交后释放
+        async with session.begin():
+            stmt = (
+                select(File.task_id)
+                .where(File.transfer_status.in_([10, 11, 20]))
+                .limit(batch_size)
+                .with_hint(File, "WITH (UPDLOCK, ROWLOCK, READPAST)", dialect_name="mssql")
+            )
+            result = await session.execute(stmt)
+            id_list = list(result.scalars().all())
+    
+            if id_list:
+                update_stmt = (
+                    update(File)
+                    .where(File.task_id.in_(id_list))
+                    .values(transfer_status=30)
+                )
+                await session.execute(update_stmt)
+    except Exception as e:
+        logger.error(
+            f"Failed to fetch and lock IDs from SQL Server: {e}",
+            exc_info=True  
+        )
+        return []
+            
+    # 需要确定一下，是否需要加上locked_by = :pod_name 处理的pod, locked_at = NOW()开始处理的时间，防止时间过长，需要转成重试
+    # -- 2. 将这些行的状态更新为 processing，并打上当前 Pod 的标记
+    # UPDATE my_tasks
+    # SET status = 'processing', locked_by = :pod_name, locked_at = NOW()
+    # WHERE id IN (:locked_ids);
+    #
+    # COMMIT;
+
+    # 模拟返回锁定的 id 列表
+    # logger.info(f"[{POD_NAME}] Fetching jobs from database...")
+    
+    return id_list
 
     
 # def save_to_db(item_id,ocr_content,abstract_content,pagenumber_chunk,type_list,session):
@@ -290,6 +376,62 @@ async def save_to_db_5(item_id,abstract_content,session:AsyncSession):
     except Exception as e:
         await session.rollback()
         raise HTTPException(status_code=500, detail=f"Failed to save ai error for id {item_id}: {e}") from e
+    
+async def save_to_db_6(item_id,transfer_status,ocr_status,ocr_result,session:AsyncSession):
+    """update transfer status,ocr_status,ocr_result to sql server"""
+    try:
+        stmt = select(File).where(File.task_id == item_id)
+        file_record = (await session.execute(stmt)).scalar_one_or_none()
+        if file_record:
+            file_record.transfer_status = transfer_status
+            file_record.ocr_status = ocr_status
+            file_record.ocr_datetime = datetime.datetime.now()
+            file_record.ocr_result = json.dumps(ocr_result)
+            session.add(file_record)
+            await session.commit()
+        else:
+            await session.rollback()
+            raise HTTPException(status_code=400, detail=f"Record with id {item_id} not found")
+    except Exception as e:
+        await session.rollback()
+        raise HTTPException(status_code=500, detail=f"Failed to save ai error for id {item_id}: {e}") from e
+async def save_to_db_7(item_id, ocr_status, ocr_result,pagenumber_chunk, session: AsyncSession):
+    """update ocr_status,ocr_result,page_result to sql server"""
+    try:
+        stmt = select(File).where(File.task_id == item_id)
+        file_record = (await session.execute(stmt)).scalar_one_or_none()
+        if file_record:
+            file_record.ocr_status = ocr_status
+            file_record.ocr_result = json.dumps(ocr_result)
+            file_record.page_result = json.dumps(pagenumber_chunk)
+            file_record.ocr_datetime = datetime.datetime.now()
+            session.add(file_record)
+            await session.commit()
+        else:
+            await session.rollback()
+            raise HTTPException(status_code=400, detail=f"Record with id {item_id} not found")
+    except Exception as e:
+        await session.rollback()
+        raise HTTPException(status_code=500, detail=f"Failed to save ocr result for id {item_id}: {e}") from e
+    
+async def save_to_db_8(item_id, extraction_status, extraction_result,transfer_status, session: AsyncSession):
+    """update extraction_status,extraction_result,trasfer_status to sql server"""
+    try:
+        stmt = select(File).where(File.task_id == item_id)
+        file_record = (await session.execute(stmt)).scalar_one_or_none()
+        if file_record:
+            file_record.extraction_status = extraction_status
+            file_record.extraction_result = json.dumps(extraction_result)
+            file_record.transfer_status = transfer_status
+            file_record.extraction_datetime = datetime.datetime.now()
+            session.add(file_record)
+            await session.commit()
+        else:
+            await session.rollback()
+            raise HTTPException(status_code=400, detail=f"Record with id {item_id} not found")
+    except Exception as e:
+        await session.rollback()
+        raise HTTPException(status_code=500, detail=f"Failed to save ai result for id {item_id}: {e}") from e
 
 # def validate_page_ranges(target_pages: Annotated[str, Form(...)] = "") -> str:
 #     """Validate page range format.

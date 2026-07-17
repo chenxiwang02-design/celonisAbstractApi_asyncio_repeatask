@@ -139,7 +139,7 @@ async def process_single_chunk(chunk_ids: list):
     print(
         f"-----------------------------Starting ocr and extraction for id chunk list: {id_list}------------------------------------")
 
-    # 使用你现有的 SessionLocal 创建独立的 Session
+    # 使用现有的 SessionLocal 创建独立的 Session
     async with SessionLocal() as session:
         # 循环处理这一批次的 IDs
         for id in id_list:
@@ -260,7 +260,7 @@ async def process_single_chunk(chunk_ids: list):
                     logger.error(f"Error while processing AI abstract for file with id {id}: {e}")
                     print(f"Error while processing AI abstract for file with id {id}: {e}")
 
-                    retry_errors = ["RateLimitReached", "NoneType", "json_invalid"]
+                    retry_errors = ["RateLimitReached", "NoneType", "json_invalid","length limit was reached"]
                     if any(err in str(e) for err in retry_errors):
                         print(f"pass the id:{id} for retry later")
                         logger.info(f"pass the id:{id} for retry later")
@@ -323,7 +323,7 @@ async def process_single_chunk(chunk_ids: list):
                 except Exception as e:
                     logger.error(f"Error while processing AI abstract for file with id {id}: {e}")
                     print(f"Error while processing AI abstract for file with id {id}: {e}")
-                    retry_errors = ["RateLimitReached", "NoneType", "json_invalid"]
+                    retry_errors = ["RateLimitReached", "NoneType", "json_invalid","length limit was reached"]
                     if any(err in str(e) for err in retry_errors):
                         print(f"pass the id:{id} for retry later")
                         logger.info(f"pass the id:{id} for retry later")
@@ -357,6 +357,7 @@ async def process_batch_concurrently(id_list: list,chunk_size: int):
     # gather 会等待所有 chunk 处理完，并返回一个结果列表
     results = await asyncio.gather(*tasks)
     return results
+
 @router.post("/ocr_extract", dependencies=[Depends(RateLimiter(times=5, seconds=60))])
 # @limiter.limit("5/minute")
 async def ocr_extract(
@@ -373,7 +374,7 @@ async def ocr_extract(
         return {"status": "skipped", "message": "All IDs are being processed."}
     try:
         # 2. 调用后台并行任务
-        await process_batch_concurrently(ids_to_process,3)
+        await process_batch_concurrently(ids_to_process,7)
     finally:
         # 3. 释放锁
         await release_lock(redis, ids_to_process)
@@ -524,7 +525,7 @@ async def ocr_extract(
 #                 logger.error(f"Error while processing AI abstract for file with id {id}: {e}")
 #                 print(f"Error while processing AI abstract for file with id {id}: {e}")
 #
-#                 retry_errors = ["RateLimitReached", "NoneType", "json_invalid"]
+#                 retry_errors = ["RateLimitReached", "NoneType", "json_invalid","length limit was reached"]
 #                 if any(err in str(e) for err in retry_errors):
 #                     print(f"pass the id:{id} for retry later")
 #                     logger.info(f"pass the id:{id} for retry later")
@@ -587,7 +588,7 @@ async def ocr_extract(
 #             except Exception as e:
 #                 logger.error(f"Error while processing AI abstract for file with id {id}: {e}")
 #                 print(f"Error while processing AI abstract for file with id {id}: {e}")
-#                 retry_errors = ["RateLimitReached", "NoneType", "json_invalid"]
+#                 retry_errors = ["RateLimitReached", "NoneType", "json_invalid","length limit was reached"]
 #                 if any(err in str(e) for err in retry_errors):
 #                     print(f"pass the id:{id} for retry later")
 #                     logger.info(f"pass the id:{id} for retry later")

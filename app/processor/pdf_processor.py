@@ -52,6 +52,7 @@ class PDFProcessor:
         输入: 包含字典的列表 (需包含 page_num, ocr_content, is_first)
         输出: (page_segments, ocr_segments)
         """
+        logger.info(f"split_ocr_results:{results}")
         # 1. 确保按页码排序
         results.sort(key=lambda x: x["page_num"])
 

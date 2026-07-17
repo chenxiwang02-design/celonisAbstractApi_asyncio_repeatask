@@ -14,10 +14,10 @@ class Settings(BaseSettings):
     DEFAULT_REGROUP: bool = True
 
     db_driver : str = "{ODBC Driver 18 for SQL Server}"
-    db_server : str = "ws009380"
-    db_name : str = "IDOC_DEV_LOGIX"
-    db_username : str = "idoc_logix_sys"
-    db_password : str = "Ndj8P2ugqPBf"
+    db_server : str = "set value in .env file"
+    db_name : str = "set value in .env file"
+    db_username : str = "set value in .env file"
+    db_password : str = "set value in .env file"
 
     HTTP_PROXY: str = "set value in .env file"
     HTTPS_PROXY: str = "set value in .env file"
@@ -44,18 +44,24 @@ class Settings(BaseSettings):
     AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT: str = "set value in .env file"
     AZURE_DOCUMENT_INTELLIGENCE_KEY: str = "set value in .env file"
 
-    PROMPT_URL: str = "https://logixq.schaefflercn.com/api/idoc-core-service/metadata/all"
-    Supplier_URL: str = "https://logixq.schaefflercn.com//api/idoc-core-service/metadata/short-name/list"
-    PROMPT_CO_URL: str = "https://logixq.schaefflercn.com/api/idoc-core-service/co/search"
+    # PROMPT_URL: str = "https://logixq.schaefflercn.com/api/idoc-core-service/metadata/all"
+    # Supplier_URL: str = "https://logixq.schaefflercn.com//api/idoc-core-service/metadata/short-name/list"
+    # PROMPT_CO_URL: str = "https://logixq.schaefflercn.com/api/idoc-core-service/co/search"
+    PROMPT_URL_AP: str = "https://idp-global.de-d.aks.schaeffler.com/api/idp-core-service/metadata/all"
+    Supplier_URL_AP: str = "https://idp-global.de-d.aks.schaeffler.com/api/idp-core-service/metadata/short-name/list"
+    PROMPT_CO_URL_AP: str = "https://idp-global.de-d.aks.schaeffler.com/api/idp-core-service/co-def/search"
     log_file: str = "logs/idp_app.log"
     #chromadb_path: str = "chromadb"
     REDIS_URL: str = "redis://localhost:6379"
+
+    inter_AP:bool = True
+    inter_CN:bool = False
 
     endpoint: str = "https://openai-sweden-central-idptest.openai.azure.com/"
     model_name: str = "text-embedding-3-small"
     deployment: str = "text-embedding-3-small"
     api_version: str = "2024-12-01-preview"
-    EMMBEDDING_API_KEY: str = "set value in .env file"
+    # EMMBEDDING_API_KEY: str = "set value in .env file"
 
 
 

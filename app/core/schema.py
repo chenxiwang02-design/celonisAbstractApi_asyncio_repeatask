@@ -36,6 +36,8 @@ class BusinessType(StrEnum):
     MBL: str = "MBL"
     SHIP: str = "SHIP"
     CO: str = "CO"
+    AN: str = "AN"
+    FI: str = "FI"
     
 
 

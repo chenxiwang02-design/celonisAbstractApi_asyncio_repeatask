@@ -19,7 +19,7 @@ class Abstract_pre_CN(TypedDict):
     ]
     unique_number: Annotated[
         Optional[
-            str], None, "If document is invoice,packing list, the answer is ‘invoice number’. If document is bill of lading or Air waybill,the answer is bill of lading or Air waybill number. Do not include spaces in the answer"
+            str], None, "If document is invoice,packing list, the answer is ‘invoice number’. If document is bill of lading or Air waybill,the answer is bill of lading or Air waybill number. If document is certification of origin, then give reference No. Do not include spaces in the answer"
     ]
 
 async def create_dynamic_abstract_co_cn(url,country_form):

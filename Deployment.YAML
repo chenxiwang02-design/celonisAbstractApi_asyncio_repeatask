@@ -1,0 +1,264 @@
+apiVersion: secrets-store.csi.x-k8s.io/v1
+kind: SecretProviderClass
+metadata:
+  name: APP_NAME-kv
+  namespace: NAMESPACE
+spec:
+  provider: azure
+  parameters:
+    usePodIdentity: "false"
+    useVMManagedIdentity: "false"
+    tenantId: "67416604-6509-4014-9859-45e709f53d3f"
+    clientID: CLIENT_ID
+    keyvaultName: KEY_VAULT_NAME
+    objects: |
+      array:
+        - |
+          objectName: https-proxy
+          objectType: secret
+        - |
+          objectName: http-proxy
+          objectType: secret
+        - |
+          objectName: no-proxy
+          objectType: secret
+        - |
+          objectName: azure-openai-client-id
+          objectType: secret
+        - |
+          objectName: azure-openai-tenant-id
+          objectType: secret
+        - |
+          objectName: azure-openai-client-secret
+          objectType: secret
+        - |
+          objectName: azure-document-intelligence-endpoint
+          objectType: secret
+        - |
+          objectName: azure-document-intelligence-key
+          objectType: secret
+        - |
+          objectName: openai-api-version
+          objectType: secret
+        - |
+          objectName: openai-endpoint
+          objectType: secret
+        - |
+          objectName: openai-model-name
+          objectType: secret
+        - |
+          objectName: db-password
+          objectType: secret
+        - |
+          objectName: db-server
+          objectType: secret
+        - |
+          objectName: db-name
+          objectType: secret
+        - |
+          objectName: db-username
+          objectType: secret
+  secretObjects:
+    - secretName: idp-secret
+      type: Opaque
+      data:
+        - objectName: https-proxy
+          key: https-proxy
+        - objectName: http-proxy
+          key: http-proxy
+        - objectName: no-proxy
+          key: no-proxy
+        - objectName: azure-openai-client-id
+          key: azure-openai-client-id
+        - objectName: azure-openai-tenant-id
+          key: azure-openai-tenant-id
+        - objectName: azure-openai-client-secret
+          key: azure-openai-client-secret
+        - objectName: azure-document-intelligence-endpoint
+          key: azure-document-intelligence-endpoint
+        - objectName: azure-document-intelligence-key
+          key: azure-document-intelligence-key
+        - objectName: openai-api-version
+          key: openai-api-version
+        - objectName: openai-model-name
+          key: openai-model-name
+        - objectName: openai-endpoint
+          key: openai-endpoint
+        - objectName: db-password
+          key: db-password
+        - objectName: db-server
+          key: db-server
+        - objectName: db-name
+          key: db-name
+        - objectName: db-username
+          key: db-username
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: APP_NAME
+  namespace: NAMESPACE
+spec:
+  selector:
+    matchLabels:
+      app: APP_NAME
+  replicas: 2
+  revisionHistoryLimit: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 3
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        app: APP_NAME
+        azure.workload.identity/use: "true"
+    spec:
+      serviceAccountName: service-account-azure-workload-identity
+      imagePullSecrets:
+        - name: SECRET_NAME
+      volumes:
+        - name: secrets-store-inline
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: "APP_NAME-kv"
+              namespace: NAMESPACE
+      containers:
+        - name: APP_NAME
+          image: CONTAINER_IMAGE
+          imagePullPolicy: Always
+#          ports:
+#            - containerPort: 8080
+          resources:
+            requests:
+              memory: "100Mi"
+              cpu: "20m"
+            limits:
+              memory: "1000Mi"
+              cpu: "500m"
+#          startupProbe:
+#            httpGet:
+#              path: /api/v1/liveness
+#              port: 8080
+#            initialDelaySeconds: 5
+#            failureThreshold: 30
+#            periodSeconds: 5
+#            timeoutSeconds: 1
+#          livenessProbe:
+#            httpGet:
+#              path: /api/v1/liveness
+#              port: 8080
+#            failureThreshold: 3
+#            periodSeconds: 10
+#            timeoutSeconds: 1
+#          readinessProbe:
+#            httpGet:
+#              path: /api/v1/readiness
+#              port: 8080
+#            failureThreshold: 3
+#            periodSeconds: 10
+#            timeoutSeconds: 1
+          volumeMounts:
+            - mountPath: "/mnt/secrets-store"
+              name: secrets-store-inline
+              readOnly: true
+          securityContext:
+            runAsUser: 1000
+            privileged: false
+            allowPrivilegeEscalation: false
+
+
+
+          env:
+            - name: HTTP_PROXY
+              valueFrom:
+                secretKeyRef:
+                  name: idp-secret
+                  key: http-proxy
+            - name: HTTPS_PROXY
+              valueFrom:
+                secretKeyRef:
+                  name: idp-secret
+                  key: https-proxy
+            - name: NO_PROXY
+              valueFrom:
+                secretKeyRef:
+                  name: idp-secret
+                  key: no-proxy
+            - name: AZURE_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: idp-secret
+                  key: azure-openai-client-id
+            - name: AZURE_TENANT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: idp-secret
+                  key: azure-openai-tenant-id
+            - name: AZURE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: idp-secret
+                  key: azure-openai-client-secret
+            - name: OPENAI_MODEL_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: idp-secret
+                  key: openai-model-name
+            - name: OPENAI_ENDPOINT
+              valueFrom:
+                secretKeyRef:
+                  name: idp-secret
+                  key: openai-endpoint
+            - name: OPENAI_API_VERSION
+              valueFrom:
+                secretKeyRef:
+                  name: idp-secret
+                  key: openai-api-version
+            - name: AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT
+              valueFrom:
+                secretKeyRef:
+                  name: idp-secret
+                  key: azure-document-intelligence-endpoint
+            - name: AZURE_DOCUMENT_INTELLIGENCE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: idp-secret
+                  key: azure-document-intelligence-key
+            - name: db_server
+              valueFrom:
+                secretKeyRef:
+                  name: idp-secret
+                  key: db_server
+            - name: db_name
+              valueFrom:
+                secretKeyRef:
+                  name: idp-secret
+                  key: db_name
+            - name: db_username
+              valueFrom:
+                secretKeyRef:
+                  name: idp-secret
+                  key: db_username
+            - name: db_password
+              valueFrom:
+                secretKeyRef:
+                  name: idp-secret
+                  key: db_password
+#---
+#kind: Service
+#apiVersion: v1
+#metadata:
+#  name: APP_NAME
+#  namespace: NAMESPACE
+#spec:
+#  selector:
+#    app: APP_NAME
+#  ports:
+#    - protocol: TCP
+#      port: 8080
+#      targetPort: 8080

@@ -9,7 +9,7 @@ import aiohttp
 import asyncio
 
 
-async def post_json_data(url: str, data: dict) -> Optional[Union[List, Dict]]:
+async def post_json_data(url: str, data: dict, inter: bool = False) -> Optional[Union[List, Dict]]:
     """
     Send POST request to the specified URL with JSON data asynchronously.
     """
@@ -17,9 +17,14 @@ async def post_json_data(url: str, data: dict) -> Optional[Union[List, Dict]]:
     proxy_url = 'http://sfl-hkg-prx-02.schaeffler.com:8080'
     try:
         async with aiohttp.ClientSession() as session:
-            async with session.post(url, json=data, proxy=proxy_url) as response:
-                response.raise_for_status()
-                result = await response.json()
+            if not inter:
+                async with session.post(url, json=data, proxy=proxy_url) as response:
+                    response.raise_for_status()
+                    result = await response.json()
+            else:
+                async with session.post(url, json=data) as response:
+                    response.raise_for_status()
+                    result = await response.json()
         await asyncio.sleep(0.25)
         return result
 
@@ -33,11 +38,11 @@ async def post_json_data(url: str, data: dict) -> Optional[Union[List, Dict]]:
         print(f"failed with getting json data from prompt api (Connection/Timeout): {e}")
         return None
 
-async def get_consignee_info_new(url: str) -> pd.DataFrame:
-
+async def get_consignee_info_new(url: str,inter:bool) -> pd.DataFrame:
+    """inter是内网的时候为True（AP），外网的时候为False（CN）"""
     prompt_json = await post_json_data(url, {
         "shipperShortName": ""
-    })
+    },inter=inter)
     consignee_info_new = pd.DataFrame(columns=['ids', 'documents'])
     for item in prompt_json["data"]["consignee"]:
         id = item["id"]
